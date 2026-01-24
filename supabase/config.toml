@@ -1,0 +1,4 @@
+project_id = "uxckvljenabavkzphfge"
+
+[functions.cleanup-expired]
+verify_jwt = false
