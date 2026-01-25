@@ -149,49 +149,42 @@ Before you begin, ensure you have the following installed:
 
    Run the following SQL in your Supabase SQL Editor:
 
+   Run the following SQL in your Supabase SQL Editor:
+
    ```sql
-   -- Create the files table
-   CREATE TABLE files (
-     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-     access_code TEXT NOT NULL UNIQUE,
+   -- Create file_transfers table
+   CREATE TABLE public.file_transfers (
+     id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
+     code VARCHAR(6) NOT NULL,
      file_name TEXT NOT NULL,
+     file_path TEXT NOT NULL,
      file_size BIGINT NOT NULL,
-     file_type TEXT NOT NULL,
-     storage_path TEXT NOT NULL,
-     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-     expires_at TIMESTAMP WITH TIME ZONE NOT NULL
+     file_type TEXT,
+     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+     expires_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT (now() + INTERVAL '30 minutes'),
+     downloaded BOOLEAN NOT NULL DEFAULT false,
+     downloaded_at TIMESTAMP WITH TIME ZONE
    );
 
-   -- Create index for faster lookups
-   CREATE INDEX idx_access_code ON files(access_code);
-   CREATE INDEX idx_expires_at ON files(expires_at);
+   -- Create index for faster code lookups
+   CREATE INDEX idx_file_transfers_code ON public.file_transfers(code);
+   CREATE INDEX idx_file_transfers_expires_at ON public.file_transfers(expires_at);
 
-   -- Enable Row Level Security
-   ALTER TABLE files ENABLE ROW LEVEL SECURITY;
+   -- Enable RLS
+   ALTER TABLE public.file_transfers ENABLE ROW LEVEL SECURITY;
 
-   -- Create policies
-   CREATE POLICY "Allow public insert" ON files
-     FOR INSERT TO anon WITH CHECK (true);
-
-   CREATE POLICY "Allow public select" ON files
-     FOR SELECT TO anon USING (true);
-
-   CREATE POLICY "Allow public delete" ON files
-     FOR DELETE TO anon USING (true);
+   -- Policies
+   CREATE POLICY "Anyone can create transfers" ON public.file_transfers FOR INSERT WITH CHECK (true);
+   CREATE POLICY "Anyone can read valid transfers" ON public.file_transfers FOR SELECT USING (expires_at > now());
+   CREATE POLICY "Anyone can update download status" ON public.file_transfers FOR UPDATE USING (expires_at > now());
 
    -- Create storage bucket
-   INSERT INTO storage.buckets (id, name, public)
-   VALUES ('files', 'files', true);
+   INSERT INTO storage.buckets (id, name, public, file_size_limit)
+   VALUES ('transfers', 'transfers', false, 104857600);
 
-   -- Create storage policies
-   CREATE POLICY "Allow public upload" ON storage.objects
-     FOR INSERT TO anon WITH CHECK (bucket_id = 'files');
-
-   CREATE POLICY "Allow public download" ON storage.objects
-     FOR SELECT TO anon USING (bucket_id = 'files');
-
-   CREATE POLICY "Allow public delete" ON storage.objects
-     FOR DELETE TO anon USING (bucket_id = 'files');
+   -- Storage policies
+   CREATE POLICY "Anyone can upload transfer files" ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'transfers');
+   CREATE POLICY "Anyone can read transfer files" ON storage.objects FOR SELECT USING (bucket_id = 'transfers');
    ```
 
 5. **Start the development server**

@@ -1,7 +1,7 @@
 -- Create file_transfers table
 CREATE TABLE public.file_transfers (
   id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
-  code VARCHAR(6) NOT NULL UNIQUE,
+  code VARCHAR(6) NOT NULL,
   file_name TEXT NOT NULL,
   file_path TEXT NOT NULL,
   file_size BIGINT NOT NULL,
