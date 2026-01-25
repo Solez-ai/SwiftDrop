@@ -6,10 +6,10 @@ const EXPIRATION_MINUTES = 30;
 // Generate a unique 6-digit code
 async function generateUniqueCode(): Promise<string> {
   const maxAttempts = 10;
-  
+
   for (let i = 0; i < maxAttempts; i++) {
     const code = Math.floor(100000 + Math.random() * 900000).toString();
-    
+
     // Check if code already exists
     const { data } = await supabase
       .from('file_transfers')
@@ -17,12 +17,12 @@ async function generateUniqueCode(): Promise<string> {
       .eq('code', code)
       .gt('expires_at', new Date().toISOString())
       .maybeSingle();
-    
+
     if (!data) {
       return code;
     }
   }
-  
+
   throw new Error('Failed to generate unique code');
 }
 
@@ -60,14 +60,14 @@ export async function uploadFiles(
 
   const code = await generateUniqueCode();
   const expiresAt = new Date(Date.now() + EXPIRATION_MINUTES * 60 * 1000);
-  
+
   let uploaded = 0;
   const totalSize = files.reduce((sum, f) => sum + f.size, 0);
   let uploadedSize = 0;
 
   for (const file of files) {
     const filePath = `${code}/${Date.now()}-${file.name}`;
-    
+
     // Upload to storage with progress tracking
     const { error: uploadError } = await supabase.storage
       .from('transfers')
@@ -164,13 +164,27 @@ export async function downloadFile(filePath: string, fileName: string): Promise<
   URL.revokeObjectURL(url);
 }
 
+// Get file blob
+export async function getFileBlob(filePath: string): Promise<Blob> {
+  const { data, error } = await supabase.storage
+    .from('transfers')
+    .download(filePath);
+
+  if (error) {
+    console.error('Download error:', error);
+    throw new Error('Failed to download file');
+  }
+
+  return data;
+}
+
 // Mark files as downloaded
 export async function markAsDownloaded(fileIds: string[]): Promise<void> {
   const { error } = await supabase
     .from('file_transfers')
-    .update({ 
-      downloaded: true, 
-      downloaded_at: new Date().toISOString() 
+    .update({
+      downloaded: true,
+      downloaded_at: new Date().toISOString()
     })
     .in('id', fileIds);
 

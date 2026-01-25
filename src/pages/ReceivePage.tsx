@@ -1,14 +1,16 @@
 import { useState } from 'react';
-import { ArrowLeft, Download, Check, AlertCircle, File, Loader2 } from 'lucide-react';
+import { ArrowLeft, Download, Check, AlertCircle, File, Loader2, FileArchive } from 'lucide-react';
+import JSZip from 'jszip';
 import { useNavigate } from 'react-router-dom';
 import { CodeInput } from '@/components/CodeInput';
 import { ProgressBar } from '@/components/ProgressBar';
-import { 
-  getTransferByCode, 
-  downloadFile, 
+import {
+  getTransferByCode,
+  downloadFile,
+  getFileBlob,
   markAsDownloaded,
   formatFileSize,
-  TransferInfo 
+  TransferInfo
 } from '@/lib/fileTransfer';
 
 type ReceiveState = 'enter-code' | 'verifying' | 'ready' | 'downloading' | 'complete' | 'error';
@@ -26,7 +28,7 @@ export function ReceivePage() {
 
     try {
       const result = await getTransferByCode(code);
-      
+
       if (!result) {
         setError('Invalid or expired code');
         setState('error');
@@ -50,7 +52,7 @@ export function ReceivePage() {
 
     try {
       const totalFiles = transfer.files.length;
-      
+
       for (let i = 0; i < transfer.files.length; i++) {
         const file = transfer.files[i];
         await downloadFile(file.filePath, file.fileName);
@@ -59,11 +61,51 @@ export function ReceivePage() {
 
       // Mark as downloaded
       await markAsDownloaded(transfer.files.map(f => f.id));
-      
+
       setState('complete');
     } catch (err) {
       console.error('Download failed:', err);
       setError(err instanceof Error ? err.message : 'Download failed');
+      setState('error');
+    }
+  };
+
+  const handleDownloadZip = async () => {
+    if (!transfer) return;
+
+    setState('downloading');
+    setDownloadProgress(0);
+
+    try {
+      const zip = new JSZip();
+      const totalFiles = transfer.files.length;
+
+      for (let i = 0; i < transfer.files.length; i++) {
+        const file = transfer.files[i];
+        const blob = await getFileBlob(file.filePath);
+        zip.file(file.fileName, blob);
+        setDownloadProgress(Math.round(((i + 1) / totalFiles) * 50));
+      }
+
+      const content = await zip.generateAsync({ type: "blob" }, (metadata) => {
+        setDownloadProgress(50 + Math.round(metadata.percent / 2));
+      });
+
+      const url = URL.createObjectURL(content);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `swiftdrop-${new Date().getTime()}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      await markAsDownloaded(transfer.files.map(f => f.id));
+
+      setState('complete');
+    } catch (err) {
+      console.error('Zip Download failed:', err);
+      setError(err instanceof Error ? err.message : 'Zip Download failed');
       setState('error');
     }
   };
@@ -103,7 +145,7 @@ export function ReceivePage() {
             <p className="text-muted-foreground text-sm mb-8 text-center">
               Enter the 6-digit code from sender
             </p>
-            
+
             <CodeInput onComplete={handleCodeComplete} />
           </div>
         )}
@@ -148,6 +190,14 @@ export function ReceivePage() {
             >
               <Download className="w-5 h-5" />
               Download {transfer.files.length} file{transfer.files.length > 1 ? 's' : ''}
+            </button>
+
+            <button
+              onClick={handleDownloadZip}
+              className="w-full mt-3 py-4 rounded-xl bg-secondary text-secondary-foreground font-semibold flex items-center justify-center gap-2 hover:bg-secondary/80 transition-colors active:scale-[0.98]"
+            >
+              <FileArchive className="w-5 h-5" />
+              Download all as Zip
             </button>
           </div>
         )}
