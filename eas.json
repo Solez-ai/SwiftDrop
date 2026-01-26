@@ -9,20 +9,23 @@
       "distribution": "internal",
       "android": {
         "buildType": "apk"
-      }
+      },
+      "image": "android-2023-04-17"
     },
     "preview": {
       "distribution": "internal",
       "android": {
         "buildType": "apk"
-      }
+      },
+      "image": "android-2023-04-17"
     },
     "production": {
       "distribution": "store",
       "android": {
         "buildType": "apk"
       },
-      "autoIncrement": true
+      "autoIncrement": true,
+      "image": "android-2023-04-17"
     }
   },
   "submit": {
